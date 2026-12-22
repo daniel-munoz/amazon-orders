@@ -241,9 +241,6 @@ def _item_row(item: ItemView) -> str:
     quantity = "qty not available" if item.quantity is None else f"qty {item.quantity}"
     price = "price not available" if item.price is None else _money(item.price)
     lines = [f"**{title}**", quantity, price]
-    product_page = safe_url(item.link)
-    # if product_page:
-    #     lines.append(f"[product page]({product_page})")
     image = safe_url(item.image_link and thumbnail_url(item.image_link))
     # A table cell can't hold a newline, so <br> is the only way to stack the details.
     return f"| {'<br>'.join(lines)} | {f'![{title}]({image})' if image else ''} |"
@@ -308,7 +305,6 @@ def _charge_block(charge: Charge) -> str:
     if charge.seller:
         parts.append(f"Statement text: {escape_md(charge.seller)}")
     parts.extend(_status_lines(charge))
-    order_link = safe_url(charge.order_link) or safe_url(charge.order.link if charge.order else None)
     if charge.order:
         parts.extend(_items_block(charge.order))
     parts.append(ENTRY_SEPARATOR)
@@ -317,7 +313,6 @@ def _charge_block(charge: Charge) -> str:
 
 def _uncharged_block(order: OrderView) -> str:
     parts = [f"### {_order_summary(order)}"]
-    order_link = safe_url(order.link)
     parts.extend(_items_block(order))
     parts.append(ENTRY_SEPARATOR)
     return "\n\n".join(parts)
