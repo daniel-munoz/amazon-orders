@@ -184,7 +184,7 @@ def test_items_render_as_image_and_details_table():
     o = export.OrderView(ONE, None, 17.99, None, False, [], [item(), piped])
     md = export.render_markdown(report([charge(amount=17.99, o=o)]))
     assert ("|  |  |\n|---|---|\n"
-            "| **Book**<br>qty 1<br>$12.99<br>[product page](https://www.amazon.com/dp/B000000001) | "
+            "| **Book**<br>qty 1<br>$12.99 | "
             "![Book](https://m.media-amazon.com/i.jpg) |\n"
             r"| **A \| B**<br>qty 2<br>$5.00 |  |") in md
 
@@ -192,7 +192,7 @@ def test_items_render_as_image_and_details_table():
 def test_single_item_fills_the_header_row():
     md = export.render_markdown(report([charge()]))
     assert "|  |  |" not in md
-    assert "| **Book**<br>qty 1<br>$12.99<br>[product page](https://www.amazon.com/dp/B000000001) | " \
+    assert "| **Book**<br>qty 1<br>$12.99 | " \
            "![Book](https://m.media-amazon.com/i.jpg) |\n|---|---|" in md
 
 
@@ -221,12 +221,12 @@ def test_order_line_and_statement_text():
     c.order_link = "https://www.amazon.com/o1"
     md = export.render_markdown(report([c]))
     assert f"Order {ONE}, placed 2025-03-12, order total $12.99" in md
-    assert "Statement text: AMZN Digital" in md and "[View order](https://www.amazon.com/o1)" in md
+    assert "Statement text: AMZN Digital" in md
 
 
-def test_warnings_and_counts_at_top():
+def test_warnings_at_top():
     md = export.render_markdown(report([charge()], warnings=["2 rows could not be read"]))
-    assert md.index("2 rows could not be read") < md.index("### 2025-03-14") and "Matched: 1" in md
+    assert md.index("2 rows could not be read") < md.index("### 2025-03-14")
 
 
 def test_empty_period_says_so():
@@ -543,10 +543,12 @@ def test_refund_with_failed_lookup_says_so():
     assert "Order details not available: page changed" in md
 
 
-def test_view_order_falls_back_when_transaction_link_is_relative():
+def test_report_leaves_out_links_counts_and_the_time_it_was_made():
     c = charge()
-    c.order_link = "/gp/your-account/order-details?orderID=1"
-    assert "[View order](https://www.amazon.com/o)" in export.render_markdown(report([c]))
+    c.order_link = "https://www.amazon.com/o1"
+    md = export.render_markdown(report([c]))
+    for clutter in ("View order", "product page", "https://www.amazon.com/", "Generated", "Matched: 1"):
+        assert clutter not in md
 
 
 def test_main_feed_failure_exits_without_report(wired, monkeypatch):
@@ -606,12 +608,13 @@ def test_card_report_keeps_only_charges_on_that_card(wired, monkeypatch):
 
 def test_card_report_includes_refunds_on_that_card(wired, monkeypatch):
     md = card_report(wired, monkeypatch, [txn(MARCH_14, ONE, total=5.0)])
-    assert "Refund: 1" in md
+    assert "· Refund\n" in md
 
 
 def test_card_report_counts_only_that_card(wired, monkeypatch, capsys):
     md = card_report(wired, monkeypatch, [txn(MARCH_14, ONE, total=5.0), txn(MARCH_15, TWO, total=6.0, card="9999")])
-    assert "Refund: 1" in md and "Refund: 1" in capsys.readouterr().err
+    assert "· Refund\n" in md and "9999" not in md
+    assert "Refund: 1" in capsys.readouterr().err
 
 
 def test_card_report_keeps_numbering_of_an_order_split_across_cards(wired, monkeypatch):
